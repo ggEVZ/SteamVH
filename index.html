@@ -1,34 +1,126 @@
-<!DOCTYPE html>
-<html>
-<head>
-<title>Manifest Downloader</title>
-<style>
-body { background:#111; color:#fff; font-family:Arial; padding:40px; }
-input { padding:8px; width:200px; background:#222; border:1px solid #444; color:white; }
-button { padding:8px 12px; background:#3a8ef6; border:none; cursor:pointer; margin-left:10px; }
-a { display:block; margin-top:20px; color:#4ec6ff; }
-</style>
-</head>
-<body>
-<h2>Manifest Downloader</h2>
-<p>Wpisz AppID i kliknij download.</p>
+// FILE: pages/index.js
+// Skopiuj ten plik do pages/index.js w projekcie Next.js
 
-<input id="appid" placeholder="np. 730">
-<button onclick="go()">Download</button>
+import { useState } from 'react'
 
-<a id="link" style="display:none;" download>Kliknij tutaj żeby pobrać</a>
+export default function Home() {
+  const [appid, setAppid] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [msg, setMsg] = useState(null)
 
-<script>
-function go() {
-  const appid = document.getElementById("appid").value;
-  if(!appid) return;
-  const url = `https://cdn.steam.tools/manifest/${appid}.zip`;
-  const link = document.getElementById("link");
-  link.href = url;
-  link.style.display = "block";
-  link.innerText = "Pobierz ZIP (" + appid + ")";
+  const downloadManifest = async () => {
+    if (!appid) return setMsg({ type: 'error', text: 'Wpisz AppID najpierw.' })
+    try {
+      setMsg(null)
+      setLoading(true)
+      const res = await fetch(`/api/manifest?appid=${encodeURIComponent(appid)}`)
+      if (!res.ok) {
+        const txt = await res.text().catch(() => 'Błąd serwera')
+        throw new Error(txt || 'Błąd serwera')
+      }
+      const blob = await res.blob()
+      const url = window.URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `${appid}_manifest.zip`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      window.URL.revokeObjectURL(url)
+      setMsg({ type: 'success', text: 'Pobrano plik (dummy). Rozpakuj i użyj wedle potrzeb.' })
+    } catch (err) {
+      setMsg({ type: 'error', text: err.message || 'Coś poszło nie tak.' })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <main className="min-h-screen bg-gradient-to-b from-slate-900 to-slate-800 text-slate-100 flex items-center justify-center p-6">
+      <div className="max-w-2xl w-full bg-slate-900/60 backdrop-blur-md rounded-2xl border border-slate-700 shadow-2xl p-8">
+        <header className="flex items-center justify-between mb-6">
+          <div>
+            <h1 className="text-2xl font-bold">SteamVH — manifest downloader (UI)</h1>
+            <p className="text-slate-400 text-sm mt-1">Wersja z ładnym UI. Backend jest dummy — nie pobiera plików z Steam.</p>
+          </div>
+          <div className="text-xs text-slate-400">v1.0</div>
+        </header>
+
+        <section className="grid gap-4">
+          <label className="text-slate-300 text-sm">Wpisz AppID</label>
+          <div className="flex gap-3">
+            <input
+              value={appid}
+              onChange={(e) => setAppid(e.target.value.replace(/[^0-9]/g, ''))}
+              placeholder="np. 570"
+              className="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-4 py-2 outline-none focus:ring-2 focus:ring-slate-600"
+            />
+            <button
+              onClick={downloadManifest}
+              disabled={loading}
+              className="rounded-lg px-4 py-2 bg-emerald-500 text-black font-semibold hover:brightness-90 disabled:opacity-50"
+            >
+              {loading ? 'Pobieram...' : 'Download Manifest'}
+            </button>
+          </div>
+
+          <div className="text-sm text-slate-400">Instrukcja krótkie: wklej AppID → kliknij Download → otrzymasz ZIP (dummy). Rozpakuj i wrzuć do SteamTools ręcznie.</div>
+
+          {msg && (
+            <div className={`mt-2 p-3 rounded-md ${msg.type === 'error' ? 'bg-red-900/60 border border-red-700' : 'bg-emerald-900/40 border border-emerald-700'}`}>
+              <div className="text-sm">{msg.text}</div>
+            </div>
+          )}
+
+          <details className="mt-4 text-slate-400 text-sm bg-slate-800/40 p-3 rounded-md">
+            <summary className="cursor-pointer font-medium">Dlaczego tu nie pobiera prawdziwych manifestów?</summary>
+            <p className="mt-2">Żeby nie łamać regulaminów i nie pomagać w nieautoryzowanym pobieraniu, ten przykład daje "dummy" ZIP. Jeśli chcesz podpinać legalne źródło (np. publiczne API lub własne pliki), daję wskazówki jak to zrobić bezpiecznie.</p>
+          </details>
+
+          <footer className="mt-6 text-xs text-slate-500">Masz pomysł na wygląd? Mogę dodać ikonki, animacje i dark-mode toggle.</footer>
+        </section>
+      </div>
+    </main>
+  )
 }
-</script>
 
-</body>
-</html>
+
+// FILE: pages/api/manifest.js
+// Skopiuj ten plik do pages/api/manifest.js
+// To jest BEZPIECZNY, prosty endpoint który generuje ZIP z dummy plikiem.
+
+import JSZip from 'jszip'
+
+export default async function handler(req, res) {
+  const { appid } = req.query
+  if (!appid) return res.status(400).send('Brak appid')
+
+  try {
+    const zip = new JSZip()
+    // Przykladowe pliki — tu możesz dodać własne, legalne treści
+    zip.file('manifest.txt', `To jest przykładowy manifest dla AppID: ${appid}\n\nWersja demonstracyjna.`)
+    zip.file('readme.txt', 'Rozpakuj i sprawdź plik manifest.txt. Ten zip nie pochodzi ze Steam.')
+
+    const content = await zip.generateAsync({ type: 'nodebuffer' })
+
+    res.setHeader('Content-Type', 'application/zip')
+    res.setHeader('Content-Disposition', `attachment; filename=${appid}_manifest.zip`)
+    res.send(content)
+  } catch (err) {
+    res.status(500).send('Błąd: ' + (err.message || 'unknown'))
+  }
+}
+
+
+// README (krótkie)
+// 1) Zainstaluj zależności:
+//    npm install next react react-dom jszip
+// 2) Dodaj Tailwind (opcjonalnie, ale UI korzysta z klas Tailwind):
+//    npm install -D tailwindcss postcss autoprefixer
+//    npx tailwindcss init -p
+//    dodaj do tailwind.config.js: content: ['./pages/**/*.{js,jsx}', './components/**/*.{js,jsx}']
+//    w globals.css importuj: @tailwind base; @tailwind components; @tailwind utilities;
+// 3) Uruchom lokalnie: npm run dev (upewnij się że masz skrypt dev w package.json: "dev": "next dev")
+// 4) Wrzucasz do repo i deploy na Vercel. Endpoint /api/manifest będzie działać automatycznie.
+
+// Uwaga: Ten projekt NIE pobiera plików z Steam. Jeśli chcesz podłączyć legalne źródło, powiem jak to zrobić.
