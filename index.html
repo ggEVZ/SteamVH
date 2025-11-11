@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Manifest Downloader</title>
+<style>
+body { background:#111; color:#fff; font-family:Arial; padding:40px; }
+input { padding:8px; width:200px; background:#222; border:1px solid #444; color:white; }
+button { padding:8px 12px; background:#3a8ef6; border:none; cursor:pointer; margin-left:10px; }
+a { display:block; margin-top:20px; color:#4ec6ff; }
+</style>
+</head>
+<body>
+<h2>Manifest Downloader</h2>
+<p>Wpisz AppID i kliknij download.</p>
+
+<input id="appid" placeholder="np. 730">
+<button onclick="go()">Download</button>
+
+<a id="link" style="display:none;" download>Kliknij tutaj żeby pobrać</a>
+
+<script>
+function go() {
+  const appid = document.getElementById("appid").value;
+  if(!appid) return;
+  const url = `https://cdn.steam.tools/manifest/${appid}.zip`;
+  const link = document.getElementById("link");
+  link.href = url;
+  link.style.display = "block";
+  link.innerText = "Pobierz ZIP (" + appid + ")";
+}
+</script>
+
+</body>
+</html>
